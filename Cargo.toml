@@ -14,7 +14,7 @@ path = "src/main.rs"
 [features]
 default = ["sync", "pdf"]
 # `rust-learning sync`: download reference books and convert them to markdown.
-sync = ["dep:ureq", "dep:scraper", "dep:htmd", "dep:url", "dep:regex"]
+sync = ["dep:ureq", "dep:scraper", "dep:htmd", "dep:url"]
 # PDF chapter extraction for `rust-learning sync`.
 pdf = ["sync", "dep:lopdf", "dep:pdf-extract"]
 
@@ -44,7 +44,6 @@ ureq = { version = "3.6", optional = true, features = ["platform-verifier"] }
 scraper = { version = "0.29", optional = true }
 htmd = { version = "0.8", optional = true }
 url = { version = "2.5", optional = true }
-regex = { version = "1.13", optional = true }
 # pdf
 lopdf = { version = "0.48", optional = true }
 pdf-extract = { version = "0.12", optional = true }
