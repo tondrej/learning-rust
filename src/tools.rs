@@ -545,7 +545,9 @@ mod tests {
         assert_eq!(out["flashcardsCreated"], 1);
         let session_file = dir
             .path()
-            .join("sessions/tokio/2024-03-01-async-runtime-internals.md");
+            .join("sessions")
+            .join("tokio")
+            .join("2024-03-01-async-runtime-internals.md");
         assert_eq!(out["sessionFile"], session_file.display().to_string());
         let md = std::fs::read_to_string(&session_file).unwrap();
         assert!(md.starts_with("# Async runtime internals - 2024-03-01"));
