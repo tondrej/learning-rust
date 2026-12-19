@@ -31,18 +31,20 @@ rust-learning sync                # download them into ~/rust-learning/reference
 
 ### Claude Desktop
 
-`~/Library/Application Support/Claude/claude_desktop_config.json`:
+`~/.config/Claude/claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
     "rust-learning": {
-      "command": "/Users/YOUR_USERNAME/.cargo/bin/rust-learning",
-      "env": { "RUST_LEARNING_DIR": "/Users/YOUR_USERNAME/rust-learning" }
+      "command": "/home/YOUR_USERNAME/.cargo/bin/rust-learning",
+      "env": { "RUST_LEARNING_DIR": "/home/YOUR_USERNAME/rust-learning" }
     }
   }
 }
 ```
+
+Claude Desktop needs full paths: it does not expand `~` or `$HOME`.
 
 ### Claude Code
 
