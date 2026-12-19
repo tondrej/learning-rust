@@ -53,8 +53,12 @@ pub fn sync(http: &Http, dir: &Path, base_url: &str) -> Result<Vec<Chapter>> {
     let mut chapters = Vec::new();
     for (i, (title, url)) in chapter_links(&toc, &base).into_iter().enumerate() {
         let number = i + 1;
-        let html = match http.text(url.as_str()) {
-            Ok(h) => h,
+        let html = match http.page(url.as_str()) {
+            Ok((content_type, body)) if is_html(&content_type) => body,
+            Ok((content_type, _)) => {
+                println!("  - skipped {url} (not a page: {content_type})");
+                continue;
+            }
             Err(e) => {
                 println!("  ✗ {e:#}");
                 continue;
@@ -118,6 +122,12 @@ pub fn chapter_links(html: &str, base: &Url) -> Vec<(String, Url)> {
         out.push((text, url));
     }
     out
+}
+
+/// Chapters are HTML pages; links to files (zip, pdf, images) are not.
+/// A missing `Content-Type` counts as HTML.
+fn is_html(content_type: &str) -> bool {
+    content_type.is_empty() || content_type.contains("text/html") || content_type.contains("xhtml")
 }
 
 /// Remove navigation and other noise, keep the main content, convert it.
@@ -224,6 +234,15 @@ mod tests {
         assert!(md.contains("let s = String::new();"));
         assert!(!md.contains("alert"));
         assert!(!md.contains("Introduction"));
+    }
+
+    #[test]
+    fn only_html_pages_are_chapters() {
+        assert!(is_html("text/html; charset=utf-8"));
+        assert!(is_html(""));
+        assert!(is_html("application/xhtml+xml"));
+        assert!(!is_html("application/zip"));
+        assert!(!is_html("image/png"));
     }
 
     #[test]

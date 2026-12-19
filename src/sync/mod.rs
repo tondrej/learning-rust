@@ -170,22 +170,37 @@ impl Http {
         req.call().with_context(|| format!("GET {url}"))
     }
 
+    /// The body as text. Bytes that are not valid UTF-8 become U+FFFD, like
+    /// a browser would show them, instead of failing the whole page.
     pub fn text(&self, url: &str) -> Result<String> {
-        Ok(self
-            .get(url)?
+        Ok(self.page(url)?.1)
+    }
+
+    /// The `Content-Type` (lowercase, may be empty) and the body as text.
+    pub fn page(&self, url: &str) -> Result<(String, String)> {
+        let mut response = self.get(url)?;
+        let content_type = response
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let bytes = response
             .body_mut()
             .with_config()
             .limit(Self::MAX_BODY)
-            .read_to_string()?)
+            .read_to_vec()
+            .with_context(|| format!("read {url}"))?;
+        Ok((content_type, String::from_utf8_lossy(&bytes).into_owned()))
     }
 
     pub fn bytes(&self, url: &str) -> Result<Vec<u8>> {
-        Ok(self
-            .get(url)?
+        self.get(url)?
             .body_mut()
             .with_config()
             .limit(Self::MAX_BODY)
-            .read_to_vec()?)
+            .read_to_vec()
+            .with_context(|| format!("read {url}"))
     }
 }
 
