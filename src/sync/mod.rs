@@ -15,7 +15,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
-use crate::text::{slugify, take_chars};
+use crate::text::slugify;
 
 /// What kind of source a reference is, and where to fetch it.
 #[derive(Debug, Clone, Copy)]
@@ -130,12 +130,43 @@ pub struct Chapter {
     pub source_url: String,
 }
 
-/// `{nn}-{slug}.md`, with the slug cut to 50 characters.
+/// Longest slug in a chapter file name.
+const MAX_SLUG: usize = 50;
+
+/// `{nn}-{slug}.md`. A long slug is cut at a word boundary.
 pub fn chapter_filename(number: usize, title: &str) -> String {
-    let slug = take_chars(&slugify(title), 50);
-    let slug = slug.trim_end_matches('-');
+    let slug = slugify(title);
+    let slug = if slug.len() <= MAX_SLUG {
+        slug.as_str()
+    } else {
+        // The slug is ASCII, so byte positions are character positions.
+        let cut = &slug[..=MAX_SLUG];
+        match cut.rfind('-') {
+            Some(i) if i > 0 => &slug[..i],
+            _ => &slug[..MAX_SLUG],
+        }
+    };
     let slug = if slug.is_empty() { "chapter" } else { slug };
     format!("{number:02}-{slug}.md")
+}
+
+/// Tidy a chapter title: one space between words, and no leading section
+/// number such as `1.1.` (mdBook puts it in the link text; the file number
+/// already gives the order).
+pub fn clean_title(raw: &str) -> String {
+    let title = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    let rest = title.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+    let prefix = &title[..title.len() - rest.len()];
+    // `1.`, `1.1.` or `3.10`, followed by a space; a bare year is not one.
+    let looks_numbered = prefix.contains('.')
+        && rest.starts_with(' ')
+        && prefix.starts_with(|c: char| c.is_ascii_digit());
+    let rest = rest.trim_start();
+    if looks_numbered && !rest.is_empty() {
+        rest.to_string()
+    } else {
+        title
+    }
 }
 
 /// A blocking HTTP client that honours `HTTPS_PROXY` and the system trust store.
@@ -257,8 +288,27 @@ fn sync_source(http: &Http, references_dir: &Path, source: &Source) -> Result<Ve
             return Ok(Vec::new());
         }
     };
+    if !chapters.is_empty() {
+        remove_stale_chapters(&dir, &chapters)?;
+    }
     write_meta(&dir, source, &chapters)?;
     Ok(chapters)
+}
+
+/// Delete chapter files from an earlier sync that this sync did not write,
+/// for example after a change in file names. Only runs after a sync that
+/// wrote chapters, so a failed download never deletes anything.
+fn remove_stale_chapters(dir: &Path, chapters: &[Chapter]) -> Result<()> {
+    for entry in std::fs::read_dir(dir)?.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let is_chapter =
+            name.ends_with(".md") && name.as_bytes().first().is_some_and(u8::is_ascii_digit);
+        if is_chapter && !chapters.iter().any(|c| c.filename == name) {
+            std::fs::remove_file(entry.path())?;
+            println!("  - removed old {name}");
+        }
+    }
+    Ok(())
 }
 
 fn write_index(references_dir: &Path, results: &[(&Source, Vec<Chapter>)]) -> Result<()> {
@@ -381,8 +431,63 @@ mod tests {
         );
         assert_eq!(chapter_filename(3, "???"), "03-chapter.md");
         let long = chapter_filename(4, &"word ".repeat(30));
-        assert!(long.len() <= "04-".len() + 50 + ".md".len());
+        assert!(long.len() <= "04-".len() + MAX_SLUG + ".md".len());
         assert!(!long.contains("-.md"));
+    }
+
+    #[test]
+    fn long_names_are_cut_between_words() {
+        assert_eq!(
+            chapter_filename(5, "Item 2: Use the type system to express common behaviour"),
+            "05-item-2-use-the-type-system-to-express-common.md"
+        );
+        assert_eq!(
+            chapter_filename(
+                6,
+                "Item 3: Prefer Option and Result transforms over explicit match expressions"
+            ),
+            "06-item-3-prefer-option-and-result-transforms-over.md"
+        );
+        assert_eq!(
+            chapter_filename(7, &"x".repeat(80)),
+            format!("07-{}.md", "x".repeat(50))
+        );
+    }
+
+    #[test]
+    fn titles_lose_section_numbers() {
+        assert_eq!(
+            clean_title("1.1. Item 1: Use the type system"),
+            "Item 1: Use the type system"
+        );
+        assert_eq!(clean_title("1.\n   Types"), "Types");
+        assert_eq!(clean_title("3.10 Lifetimes"), "Lifetimes");
+        assert_eq!(clean_title("Preface"), "Preface");
+        assert_eq!(clean_title("2024 in review"), "2024 in review");
+        assert_eq!(clean_title("2.5"), "2.5");
+        assert_eq!(clean_title("1st steps"), "1st steps");
+    }
+
+    #[test]
+    fn stale_chapters_are_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        for f in ["01-preface.md", "03-1types.md", "_source.pdf", "notes.md"] {
+            std::fs::write(dir.path().join(f), "x").unwrap();
+        }
+        let kept = Chapter {
+            number: 1,
+            title: "Preface".into(),
+            filename: "01-preface.md".into(),
+            source_url: String::new(),
+        };
+        remove_stale_chapters(dir.path(), &[kept]).unwrap();
+        let mut left: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["01-preface.md", "_source.pdf", "notes.md"]);
     }
 
     #[test]

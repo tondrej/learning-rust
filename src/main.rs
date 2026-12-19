@@ -42,9 +42,19 @@ enum Command {
 
 fn main() -> anyhow::Result<()> {
     // Logs go to stderr: stdout carries the MCP protocol.
-    let filter = EnvFilter::try_from_env("LOG_LEVEL")
-        .or_else(|_| EnvFilter::try_from_default_env())
-        .unwrap_or_else(|_| EnvFilter::new("info"));
+    // html5ever (the HTML parser used by `sync`) warns about markup it does
+    // not fully support, such as "foster parenting not implemented". The
+    // pages still convert fine, so keep it quiet unless asked for.
+    let directives = std::env::var("LOG_LEVEL")
+        .or_else(|_| std::env::var("RUST_LOG"))
+        .unwrap_or_else(|_| "info".to_string());
+    let directives = if directives.contains("html5ever") {
+        directives
+    } else {
+        format!("{directives},html5ever=error")
+    };
+    let filter =
+        EnvFilter::try_new(&directives).unwrap_or_else(|_| EnvFilter::new("info,html5ever=error"));
     tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_writer(std::io::stderr)

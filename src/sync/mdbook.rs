@@ -8,7 +8,7 @@ use anyhow::{Result, bail};
 use scraper::{Html, Selector};
 use url::Url;
 
-use super::{Chapter, Http, chapter_filename};
+use super::{Chapter, Http, chapter_filename, clean_title};
 
 /// Elements that are never chapter content.
 const NOISE: &[&str] = &[
@@ -94,7 +94,9 @@ pub fn chapter_links(html: &str, base: &Url) -> Vec<(String, Url)> {
 
     for a in doc.select(&anchors) {
         let href = a.value().attr("href").unwrap_or_default();
-        let text: String = a.text().map(str::trim).collect();
+        // Keep the spaces between text pieces: mdBook writes
+        // `<strong>1.1.</strong> Item 1`, and trimming each piece glued them.
+        let text = clean_title(&a.text().collect::<String>());
         if text.is_empty()
             || href.is_empty()
             || href.starts_with('#')
@@ -192,7 +194,7 @@ mod tests {
     use super::*;
 
     const PAGE: &str = r##"<html><body>
-        <nav id="sidebar"><a href="intro.html">Introduction</a><a href="ch1.html#x">Chapter 1</a></nav>
+        <nav id="sidebar"><a href="intro.html">Introduction</a><a href="ch1.html#x"><strong aria-hidden="true">1.1.</strong> Chapter 1</a></nav>
         <div id="menu-bar"><a href="print.html">Print</a></div>
         <main>
           <h1>Chapter One</h1>
