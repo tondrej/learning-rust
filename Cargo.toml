@@ -1,0 +1,57 @@
+[package]
+name = "rust-learning"
+version = "4.0.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Spaced repetition MCP server, reference sync and state migration for learning Rust"
+publish = false
+default-run = "rust-learning"
+
+[[bin]]
+name = "rust-learning"
+path = "src/main.rs"
+
+[features]
+default = ["sync", "pdf"]
+# `rust-learning sync`: download reference books and convert them to markdown.
+sync = ["dep:ureq", "dep:scraper", "dep:htmd", "dep:url", "dep:regex"]
+# PDF chapter extraction for `rust-learning sync`.
+pdf = ["sync", "dep:lopdf", "dep:pdf-extract"]
+
+[dependencies]
+# Official Model Context Protocol SDK. chrono is left out on purpose (see README).
+rmcp = { version = "3.16", default-features = false, features = [
+    "base64",
+    "macros",
+    "schemars",
+    "server",
+    "transport-io",
+] }
+tokio = { version = "1.54", features = ["macros", "rt-multi-thread", "io-std", "signal", "fs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+schemars = "1.2"
+jiff = { version = "1.1", features = ["serde"] }
+uuid = { version = "1.29", features = ["v4"] }
+clap = { version = "4.6", features = ["derive", "env"] }
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+# sync
+ureq = { version = "3.6", optional = true, features = ["platform-verifier"] }
+scraper = { version = "0.29", optional = true }
+htmd = { version = "0.8", optional = true }
+url = { version = "2.5", optional = true }
+regex = { version = "1.13", optional = true }
+# pdf
+lopdf = { version = "0.48", optional = true }
+pdf-extract = { version = "0.12", optional = true }
+
+[dev-dependencies]
+tempfile = "3.27"
+
+[profile.release]
+lto = "thin"
+strip = true
