@@ -91,7 +91,7 @@ refused; content is capped by the token budget.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `LEARNING_RUST_DIR` | `~/learning-rust` | Base folder (`--dir` wins over it). The old `RUST_LEARNING_DIR` also works. |
+| `LEARNING_RUST_DIR` | `~/learning-rust` | Base folder (`--dir` wins over it). |
 | `MAX_INTERVAL_DAYS` | `30` | Maximum review interval |
 | `MAX_OUTPUT_TOKENS` | `8000` | Token budget for tool and resource output |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug`, `trace` or a `tracing` filter. Logs go to stderr. |
@@ -153,7 +153,7 @@ Behaviour is the same unless listed here.
   instead of a crash.
 - PDF chapters no longer repeat the first page of the next chapter.
 - **Renamed to learning-rust**: the binary, the crate, the default folder (`~/learning-rust`),
-  `LEARNING_RUST_DIR` (the old `RUST_LEARNING_DIR` still works), the MCP server name
+  the `LEARNING_RUST_DIR` environment variable, the MCP server name
   (`learning-rust`) and the resource URIs (`learning-rust://references/...`).
 - The slash commands use the MCP tools instead of the old `state.md`. `MENTOR.md` is unchanged
   from the original and still mentions `state.md`.

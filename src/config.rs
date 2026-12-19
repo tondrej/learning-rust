@@ -32,14 +32,11 @@ impl Config {
         }
     }
 
-    /// Read `LEARNING_RUST_DIR` (or the old `RUST_LEARNING_DIR`), `MAX_INTERVAL_DAYS` and
-    /// `MAX_OUTPUT_TOKENS`.
+    /// Read `LEARNING_RUST_DIR`, `MAX_INTERVAL_DAYS` and `MAX_OUTPUT_TOKENS`.
     /// `dir_override` (from the command line) wins over `LEARNING_RUST_DIR`.
     pub fn from_env(dir_override: Option<PathBuf>) -> Self {
         let dir = dir_override
             .or_else(|| std::env::var_os("LEARNING_RUST_DIR").map(PathBuf::from))
-            // The old name, from the TypeScript version, still works.
-            .or_else(|| std::env::var_os("RUST_LEARNING_DIR").map(PathBuf::from))
             .unwrap_or_else(|| home_dir().join("learning-rust"));
         let mut config = Self::for_dir(dir);
         config.max_interval_days =
