@@ -8,4 +8,4 @@ If $ARGUMENTS is empty, ask for:
 1. Code to study (file path, URL, or "I'll paste it")
 2. Learning goal
 
-Call the rust-learning `start_session` tool first to understand my current levels.
+Call the learning-rust `start_session` tool first to understand my current levels.

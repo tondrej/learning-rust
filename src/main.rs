@@ -1,21 +1,21 @@
-//! `rust-learning`: MCP server and helper commands.
+//! `learning-rust`: MCP server and helper commands.
 
 use std::path::PathBuf;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
-use rmcp::{ServiceExt, transport::stdio};
-use rust_learning::{config::Config, migrate, server::RustLearningServer};
+use learning_rust::{config::Config, migrate, server::LearningRustServer};
+use rmcp::{ServiceExt, service::ServerInitializeError, transport::stdio};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Parser)]
 #[command(
-    name = "rust-learning",
+    name = "learning-rust",
     version,
     about = "Rust learning system: MCP server, reference sync and state migration"
 )]
 struct Cli {
-    /// Base directory (default: $RUST_LEARNING_DIR, else ~/learning-rust)
+    /// Base directory (default: $LEARNING_RUST_DIR, else ~/learning-rust)
     #[arg(long, global = true)]
     dir: Option<PathBuf>,
 
@@ -69,20 +69,20 @@ fn main() -> anyhow::Result<()> {
         #[cfg(feature = "sync")]
         Command::Sync { sources, list } => {
             if list {
-                for s in rust_learning::sync::SOURCES {
+                for s in learning_rust::sync::SOURCES {
                     println!("{:<28} {:<7} {}", s.name, s.kind.label(), s.description);
                 }
                 return Ok(());
             }
-            rust_learning::sync::run(&config.references_dir, &sources)
+            learning_rust::sync::run(&config.references_dir, &sources)
         }
         Command::Migrate => {
             println!("Rust Learning State Migration\n");
-            match migrate::run(&config.rust_learning_dir)? {
+            match migrate::run(&config.learning_rust_dir)? {
                 migrate::Outcome::NothingToMigrate => {
                     println!(
                         "No state.md found in {}. Nothing to migrate.",
-                        config.rust_learning_dir.display()
+                        config.learning_rust_dir.display()
                     );
                 }
                 migrate::Outcome::Migrated {
@@ -108,15 +108,21 @@ fn serve(config: Config) -> anyhow::Result<()> {
         .build()?;
     runtime.block_on(async move {
         tracing::info!(
-            name = rust_learning::server::SERVER_NAME,
-            version = rust_learning::server::SERVER_VERSION,
-            dir = %config.rust_learning_dir.display(),
+            name = learning_rust::server::SERVER_NAME,
+            version = learning_rust::server::SERVER_VERSION,
+            dir = %config.learning_rust_dir.display(),
             "starting MCP server on stdio"
         );
-        let service = RustLearningServer::new(config)
-            .serve(stdio())
-            .await
-            .context("failed to start the MCP server")?;
+        let service = match LearningRustServer::new(config).serve(stdio()).await {
+            Ok(service) => service,
+            // The client went away before its first real request, for example
+            // after only a `server/discover` probe. That is not an error.
+            Err(ServerInitializeError::ConnectionClosed(_)) => {
+                tracing::info!("client closed the connection before starting a session");
+                return Ok(());
+            }
+            Err(e) => return Err(e).context("failed to start the MCP server"),
+        };
         tokio::select! {
             quit = service.waiting() => { quit.context("server task failed")?; }
             _ = tokio::signal::ctrl_c() => { tracing::info!("received Ctrl-C, shutting down"); }

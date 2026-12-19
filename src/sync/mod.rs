@@ -1,4 +1,4 @@
-//! `rust-learning sync`: download reference books and convert them to markdown.
+//! `learning-rust sync`: download reference books and convert them to markdown.
 //!
 //! Output: `references/{source}/{nn}-{chapter-slug}.md`, a `_meta.json` per
 //! source, and `references/INDEX.md`. Same layout as the Python script, so the
@@ -182,7 +182,7 @@ impl Http {
             .root_certs(ureq::tls::RootCerts::PlatformVerifier)
             .build();
         let agent = ureq::Agent::config_builder()
-            .user_agent(concat!("rust-learning-sync/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("learning-rust-sync/", env!("CARGO_PKG_VERSION")))
             .timeout_global(Some(Duration::from_secs(120)))
             .tls_config(tls)
             .build()
@@ -348,7 +348,7 @@ pub fn run(references_dir: &Path, only: &[String]) -> Result<()> {
         .iter()
         .find(|n| !SOURCES.iter().any(|s| s.name == n.as_str()))
     {
-        bail!("Unknown source {unknown:?}. Run `rust-learning sync --list` to see the sources.");
+        bail!("Unknown source {unknown:?}. Run `learning-rust sync --list` to see the sources.");
     }
     println!("🦀 Rust Learning Reference Sync\n{}", "=".repeat(40));
     std::fs::create_dir_all(references_dir)?;

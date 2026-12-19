@@ -1,4 +1,4 @@
-//! `rust-learning migrate`: convert the old `state.md` to `state.json`.
+//! `learning-rust migrate`: convert the old `state.md` to `state.json`.
 //!
 //! Both files are backed up first (`*.backup.<unix-millis>`).
 

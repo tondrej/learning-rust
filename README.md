@@ -10,24 +10,24 @@ Python sync script, Node migration script).
   stateless requests with `_meta`, `server/discover`, `resultType`, `ttlMs`/`cacheScope` cache hints,
   `-32602` for a missing resource. Older clients that still send `initialize` (`2024-11-05` to
   `2025-11-25`) work too: the SDK negotiates the version.
-- **One binary**, `rust-learning`, with three commands:
+- **One binary**, `learning-rust`, with three commands:
 
 | Command | Replaces | What it does |
 |---------|----------|--------------|
-| `rust-learning` / `rust-learning serve` | `mcp-server/` (TypeScript) | MCP server on stdio |
-| `rust-learning sync [SOURCE...]` | `scripts/sync-rust-references.py` | Download reference books as markdown |
-| `rust-learning migrate` | `scripts/migrate-state.js` | Convert `state.md` to `state.json` |
+| `learning-rust` / `learning-rust serve` | `mcp-server/` (TypeScript) | MCP server on stdio |
+| `learning-rust sync [SOURCE...]` | `scripts/sync-rust-references.py` | Download reference books as markdown |
+| `learning-rust migrate` | `scripts/migrate-state.js` | Convert `state.md` to `state.json` |
 
 `state.json`, `sessions/` and `references/` keep the same layout. The default folder is now
 `~/learning-rust` (the original used `~/rust-learning`). To keep using an existing folder, move it
-(`mv ~/rust-learning ~/learning-rust`) or set `RUST_LEARNING_DIR`.
+(`mv ~/rust-learning ~/learning-rust`) or set `LEARNING_RUST_DIR`.
 
 ## Quickstart
 
 ```bash
 cargo install --path .            # or: cargo build --release
-rust-learning sync --list         # see the reference sources
-rust-learning sync                # download them into ~/learning-rust/references
+learning-rust sync --list         # see the reference sources
+learning-rust sync                # download them into ~/learning-rust/references
 ```
 
 ### Claude Desktop
@@ -37,9 +37,9 @@ rust-learning sync                # download them into ~/learning-rust/reference
 ```json
 {
   "mcpServers": {
-    "rust-learning": {
-      "command": "/home/YOUR_USERNAME/.cargo/bin/rust-learning",
-      "env": { "RUST_LEARNING_DIR": "/home/YOUR_USERNAME/learning-rust" }
+    "learning-rust": {
+      "command": "/home/YOUR_USERNAME/.cargo/bin/learning-rust",
+      "env": { "LEARNING_RUST_DIR": "/home/YOUR_USERNAME/learning-rust" }
     }
   }
 }
@@ -50,7 +50,7 @@ Claude Desktop needs full paths: it does not expand `~` or `$HOME`.
 ### Claude Code
 
 ```bash
-claude mcp add rust-learning -- ~/.cargo/bin/rust-learning
+claude mcp add learning-rust -- ~/.cargo/bin/learning-rust
 cp commands/*.md ~/.claude/commands/     # /learn, /review, /reflect, /improve
 ```
 
@@ -73,7 +73,7 @@ errors (`isError: true`) with `{code, message, details}`, so the model can fix i
 
 ### Resources
 
-`rust-learning://references/{source}/{chapter}.md`: every synced chapter. Files over 400 KB are
+`learning-rust://references/{source}/{chapter}.md`: every synced chapter. Files over 400 KB are
 refused; content is capped by the token budget.
 
 ### Prompts
@@ -91,7 +91,7 @@ refused; content is capped by the token budget.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `RUST_LEARNING_DIR` | `~/learning-rust` | Base folder (`--dir` wins over it) |
+| `LEARNING_RUST_DIR` | `~/learning-rust` | Base folder (`--dir` wins over it). The old `RUST_LEARNING_DIR` also works. |
 | `MAX_INTERVAL_DAYS` | `30` | Maximum review interval |
 | `MAX_OUTPUT_TOKENS` | `8000` | Token budget for tool and resource output |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug`, `trace` or a `tracing` filter. Logs go to stderr. |
@@ -99,7 +99,7 @@ refused; content is capped by the token budget.
 
 ## Reference sources
 
-`rust-learning sync --list` shows them. They are in `SOURCES` in `src/sync/mod.rs`; add an entry
+`learning-rust sync --list` shows them. They are in `SOURCES` in `src/sync/mod.rs`; add an entry
 there to add a source.
 
 - **mdBook** (7): effective-rust, rust-design-patterns, rust-api-guidelines,
@@ -107,7 +107,7 @@ there to add a source.
 - **GitHub** (1): apollo-rust-best-practices.
 - **PDF** (3): rust-in-action, rust-for-rustaceans, black-hat-rust. These are commercial books,
   so `sync` does not download them. Put your own copy at
-  `references/{name}/_source.pdf` and run `rust-learning sync {name}`; chapters come from the
+  `references/{name}/_source.pdf` and run `learning-rust sync {name}`; chapters come from the
   PDF outline. Build with `--no-default-features --features sync` to leave PDF support out.
 
 ## Project layout
@@ -140,7 +140,7 @@ cargo fmt
 Behaviour is the same unless listed here.
 
 - **Fixed: path traversal in `resources/read`.** The old URI pattern accepted
-  `rust-learning://references/x/../../anything`. Now `source` and `chapter` must be plain file names.
+  `learning-rust://references/x/../../anything`. Now `source` and `chapter` must be plain file names.
 - **Fixed: off-by-one dates.** The old `addDays` mixed UTC and local time, so review dates could
   be a day early west of UTC. Dates are now plain calendar dates, "today" is UTC as before.
 - **Fixed: a race when two requests create `state.json` at the same time.** Creating the default
@@ -152,6 +152,9 @@ Behaviour is the same unless listed here.
 - Missing `result` (concept) or `ease` (flashcard) in `record_review` is a validation error
   instead of a crash.
 - PDF chapters no longer repeat the first page of the next chapter.
+- **Renamed to learning-rust**: the binary, the crate, the default folder (`~/learning-rust`),
+  `LEARNING_RUST_DIR` (the old `RUST_LEARNING_DIR` still works), the MCP server name
+  (`learning-rust`) and the resource URIs (`learning-rust://references/...`).
 - The slash commands use the MCP tools instead of the old `state.md`. `MENTOR.md` is unchanged
   from the original and still mentions `state.md`.
 

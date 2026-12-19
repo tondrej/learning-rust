@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 /// Paths and limits that the server and the commands use.
 #[derive(Debug, Clone)]
 pub struct Config {
-    pub rust_learning_dir: PathBuf,
+    pub learning_rust_dir: PathBuf,
     pub state_file: PathBuf,
     pub mentor_file: PathBuf,
     pub references_dir: PathBuf,
@@ -26,16 +26,19 @@ impl Config {
             mentor_file: dir.join("MENTOR.md"),
             references_dir: dir.join("references"),
             sessions_dir: dir.join("sessions"),
-            rust_learning_dir: dir,
+            learning_rust_dir: dir,
             max_interval_days: Self::DEFAULT_MAX_INTERVAL_DAYS,
             max_output_tokens: Self::DEFAULT_MAX_OUTPUT_TOKENS,
         }
     }
 
-    /// Read `RUST_LEARNING_DIR`, `MAX_INTERVAL_DAYS` and `MAX_OUTPUT_TOKENS`.
-    /// `dir_override` (from the command line) wins over `RUST_LEARNING_DIR`.
+    /// Read `LEARNING_RUST_DIR` (or the old `RUST_LEARNING_DIR`), `MAX_INTERVAL_DAYS` and
+    /// `MAX_OUTPUT_TOKENS`.
+    /// `dir_override` (from the command line) wins over `LEARNING_RUST_DIR`.
     pub fn from_env(dir_override: Option<PathBuf>) -> Self {
         let dir = dir_override
+            .or_else(|| std::env::var_os("LEARNING_RUST_DIR").map(PathBuf::from))
+            // The old name, from the TypeScript version, still works.
             .or_else(|| std::env::var_os("RUST_LEARNING_DIR").map(PathBuf::from))
             .unwrap_or_else(|| home_dir().join("learning-rust"));
         let mut config = Self::for_dir(dir);

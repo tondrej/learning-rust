@@ -24,9 +24,9 @@ fn request(id: u64, method: &str, mut params: Value) -> Value {
 
 /// Send `messages`, close stdin, and collect the responses by id.
 fn exchange(dir: &std::path::Path, messages: &[Value]) -> HashMap<u64, Value> {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rust-learning"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_learning-rust"))
         .arg("serve")
-        .env("RUST_LEARNING_DIR", dir)
+        .env("LEARNING_RUST_DIR", dir)
         .env("LOG_LEVEL", "warn")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -79,7 +79,7 @@ fn discover_and_lists_on_2026_07_28() {
             request(
                 6,
                 "resources/read",
-                json!({ "uri": "rust-learning://references/effective-rust/01-preface.md" }),
+                json!({ "uri": "learning-rust://references/effective-rust/01-preface.md" }),
             ),
         ],
     );
@@ -95,7 +95,7 @@ fn discover_and_lists_on_2026_07_28() {
     );
     assert_eq!(
         discover["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
-        "rust-learning-mcp"
+        "learning-rust"
     );
     assert!(discover["capabilities"]["tools"].is_object());
 
@@ -123,7 +123,7 @@ fn discover_and_lists_on_2026_07_28() {
     let resources = &r[&3]["result"];
     assert_eq!(
         resources["resources"][0]["uri"],
-        "rust-learning://references/effective-rust/01-preface.md"
+        "learning-rust://references/effective-rust/01-preface.md"
     );
     assert_eq!(resources["ttlMs"], 60000);
     assert_eq!(resources["cacheScope"], "private");
@@ -157,12 +157,12 @@ fn tool_workflow_and_errors_on_2026_07_28() {
             request(
                 4,
                 "resources/read",
-                json!({ "uri": "rust-learning://references/effective-rust/missing.md" }),
+                json!({ "uri": "learning-rust://references/effective-rust/missing.md" }),
             ),
             request(
                 5,
                 "resources/read",
-                json!({ "uri": "rust-learning://references/../state.json" }),
+                json!({ "uri": "learning-rust://references/../state.json" }),
             ),
         ],
     );
@@ -240,6 +240,6 @@ fn legacy_initialize_handshake_still_works() {
         ],
     );
     assert_eq!(r[&1]["result"]["protocolVersion"], "2025-11-25");
-    assert_eq!(r[&1]["result"]["serverInfo"]["name"], "rust-learning-mcp");
+    assert_eq!(r[&1]["result"]["serverInfo"]["name"], "learning-rust");
     assert_eq!(tool_json(&r[&2])["concepts"]["total"], 18);
 }

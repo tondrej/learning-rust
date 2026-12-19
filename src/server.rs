@@ -5,7 +5,7 @@
 //! `initialize` handshake; the SDK handles that negotiation.
 //!
 //! - **Tools**: the four workflow tools from [`crate::tools`].
-//! - **Resources**: `rust-learning://references/{source}/{chapter}`.
+//! - **Resources**: `learning-rust://references/{source}/{chapter}`.
 //! - **Prompts**: `mentor`, from `MENTOR.md`.
 
 use std::path::{Component, Path};
@@ -32,9 +32,9 @@ use crate::state::StateStore;
 use crate::text::truncate_to_token_budget;
 use crate::tools::{LogLearningInput, QueryInput, RecordReviewInput, Tools, parse_input};
 
-pub const SERVER_NAME: &str = "rust-learning-mcp";
+pub const SERVER_NAME: &str = "learning-rust";
 pub const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const RESOURCE_SCHEME: &str = "rust-learning://references/";
+pub const RESOURCE_SCHEME: &str = "learning-rust://references/";
 /// Reference files above this size are refused (Block's playbook: 400 KB).
 pub const MAX_RESOURCE_SIZE: u64 = 400 * 1024;
 /// How long clients may cache list results, in milliseconds.
@@ -44,12 +44,12 @@ const FALLBACK_MENTOR_PROMPT: &str = "You are a Rust learning mentor. Help the u
 concepts through real codebase analysis. Focus on ownership, borrowing, lifetimes, and idiomatic patterns.";
 
 #[derive(Debug, Clone)]
-pub struct RustLearningServer {
+pub struct LearningRustServer {
     tools: Tools,
     tool_router: ToolRouter<Self>,
 }
 
-impl RustLearningServer {
+impl LearningRustServer {
     pub fn new(config: Config) -> Self {
         Self {
             tools: Tools::new(StateStore::new(config)),
@@ -112,7 +112,7 @@ fn failure(err: &AppError) -> CallToolResult {
 }
 
 #[tool_router]
-impl RustLearningServer {
+impl LearningRustServer {
     /// Initialize a Rust learning session. Returns:
     /// - Summary of progress (concepts by mastery level, total flashcards)
     /// - Due reviews (concepts and flashcards needing review today)
@@ -229,7 +229,7 @@ impl RustLearningServer {
 }
 
 #[tool_handler(router = self.tool_router)]
-impl ServerHandler for RustLearningServer {
+impl ServerHandler for LearningRustServer {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(
             ServerCapabilities::builder()
@@ -246,7 +246,7 @@ impl ServerHandler for RustLearningServer {
         .with_instructions(
             "Call start_session at the start of a Rust learning conversation, use query and \
              record_review to quiz due items, and call log_learning at the end. Reference books \
-             are resources under rust-learning://references/. Get the 'mentor' prompt for teaching style.",
+             are resources under learning-rust://references/. Get the 'mentor' prompt for teaching style.",
         )
     }
 
@@ -456,8 +456,8 @@ mod tests {
         assert_eq!(
             uris,
             [
-                "rust-learning://references/effective-rust/01-preface.md",
-                "rust-learning://references/effective-rust/02-types.md"
+                "learning-rust://references/effective-rust/01-preface.md",
+                "learning-rust://references/effective-rust/02-types.md"
             ]
         );
     }
@@ -467,7 +467,7 @@ mod tests {
         let dir = refs();
         let text = read_reference(
             dir.path(),
-            "rust-learning://references/effective-rust/01-preface.md",
+            "learning-rust://references/effective-rust/01-preface.md",
             8000,
         )
         .unwrap();
@@ -478,10 +478,10 @@ mod tests {
     fn refuses_path_traversal() {
         let dir = refs();
         for uri in [
-            "rust-learning://references/effective-rust/../INDEX.md",
-            "rust-learning://references/../etc/passwd",
-            "rust-learning://references/effective-rust/sub/x.md",
-            "rust-learning://references/effective-rust/.hidden",
+            "learning-rust://references/effective-rust/../INDEX.md",
+            "learning-rust://references/../etc/passwd",
+            "learning-rust://references/effective-rust/sub/x.md",
+            "learning-rust://references/effective-rust/.hidden",
             "file:///etc/passwd",
         ] {
             let err = read_reference(dir.path(), uri, 8000).unwrap_err();
@@ -494,7 +494,7 @@ mod tests {
         let dir = refs();
         let err = read_reference(
             dir.path(),
-            "rust-learning://references/effective-rust/99-nope.md",
+            "learning-rust://references/effective-rust/99-nope.md",
             8000,
         )
         .unwrap_err();
@@ -508,7 +508,7 @@ mod tests {
         std::fs::write(dir.path().join("effective-rust/03-big.md"), big).unwrap();
         let err = read_reference(
             dir.path(),
-            "rust-learning://references/effective-rust/03-big.md",
+            "learning-rust://references/effective-rust/03-big.md",
             8000,
         )
         .unwrap_err();

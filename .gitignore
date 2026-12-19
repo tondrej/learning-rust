@@ -7,7 +7,7 @@ state.json.lock
 *.backup.*
 sessions/
 
-# Synced references (regenerated via `rust-learning sync`)
+# Synced references (regenerated via `learning-rust sync`)
 references/
 
 # Environment

@@ -1,21 +1,21 @@
 [package]
-name = "rust-learning"
+name = "learning-rust"
 version = "4.0.0"
 edition = "2024"
 rust-version = "1.89"
 description = "Spaced repetition MCP server, reference sync and state migration for learning Rust"
 publish = false
-default-run = "rust-learning"
+default-run = "learning-rust"
 
 [[bin]]
-name = "rust-learning"
+name = "learning-rust"
 path = "src/main.rs"
 
 [features]
 default = ["sync", "pdf"]
-# `rust-learning sync`: download reference books and convert them to markdown.
+# `learning-rust sync`: download reference books and convert them to markdown.
 sync = ["dep:ureq", "dep:scraper", "dep:htmd", "dep:url"]
-# PDF chapter extraction for `rust-learning sync`.
+# PDF chapter extraction for `learning-rust sync`.
 pdf = ["sync", "dep:lopdf", "dep:pdf-extract"]
 
 [dependencies]
