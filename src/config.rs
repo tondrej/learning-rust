@@ -37,7 +37,7 @@ impl Config {
     pub fn from_env(dir_override: Option<PathBuf>) -> Self {
         let dir = dir_override
             .or_else(|| std::env::var_os("RUST_LEARNING_DIR").map(PathBuf::from))
-            .unwrap_or_else(|| home_dir().join("rust-learning"));
+            .unwrap_or_else(|| home_dir().join("learning-rust"));
         let mut config = Self::for_dir(dir);
         config.max_interval_days =
             env_number("MAX_INTERVAL_DAYS").unwrap_or(Self::DEFAULT_MAX_INTERVAL_DAYS);

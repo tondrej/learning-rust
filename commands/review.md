@@ -1,6 +1,6 @@
 # /review - Spaced Repetition Quiz
 
-Read ~/rust-learning/MENTOR.md for full context, then follow the /review command process.
+Read ~/learning-rust/MENTOR.md for full context, then follow the /review command process.
 
 Call the rust-learning `query` tool with `target: "due"` to find concepts and flashcards due today, and record each answer with `record_review`.
 

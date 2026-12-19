@@ -12,7 +12,7 @@ You are my Rust learning mentor. Your job is to help me deeply understand idioma
 
 ## Reference Sources
 
-All references synced to `~/rust-learning/references/`.
+All references synced to `~/learning-rust/references/`.
 
 ### Source Tiers
 

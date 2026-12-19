@@ -18,15 +18,16 @@ Python sync script, Node migration script).
 | `rust-learning sync [SOURCE...]` | `scripts/sync-rust-references.py` | Download reference books as markdown |
 | `rust-learning migrate` | `scripts/migrate-state.js` | Convert `state.md` to `state.json` |
 
-`state.json`, `sessions/` and `references/` keep the same layout, so an existing
-`~/rust-learning` folder works without changes.
+`state.json`, `sessions/` and `references/` keep the same layout. The default folder is now
+`~/learning-rust` (the original used `~/rust-learning`). To keep using an existing folder, move it
+(`mv ~/rust-learning ~/learning-rust`) or set `RUST_LEARNING_DIR`.
 
 ## Quickstart
 
 ```bash
 cargo install --path .            # or: cargo build --release
 rust-learning sync --list         # see the reference sources
-rust-learning sync                # download them into ~/rust-learning/references
+rust-learning sync                # download them into ~/learning-rust/references
 ```
 
 ### Claude Desktop
@@ -38,7 +39,7 @@ rust-learning sync                # download them into ~/rust-learning/reference
   "mcpServers": {
     "rust-learning": {
       "command": "/home/YOUR_USERNAME/.cargo/bin/rust-learning",
-      "env": { "RUST_LEARNING_DIR": "/home/YOUR_USERNAME/rust-learning" }
+      "env": { "RUST_LEARNING_DIR": "/home/YOUR_USERNAME/learning-rust" }
     }
   }
 }
@@ -90,7 +91,7 @@ refused; content is capped by the token budget.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `RUST_LEARNING_DIR` | `~/rust-learning` | Base folder (`--dir` wins over it) |
+| `RUST_LEARNING_DIR` | `~/learning-rust` | Base folder (`--dir` wins over it) |
 | `MAX_INTERVAL_DAYS` | `30` | Maximum review interval |
 | `MAX_OUTPUT_TOKENS` | `8000` | Token budget for tool and resource output |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug`, `trace` or a `tracing` filter. Logs go to stderr. |

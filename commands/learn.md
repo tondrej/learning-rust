@@ -2,7 +2,7 @@
 
 $ARGUMENTS contains: {code path or snippet} {learning goal}
 
-Read ~/rust-learning/MENTOR.md for full context, then follow the /learn command process.
+Read ~/learning-rust/MENTOR.md for full context, then follow the /learn command process.
 
 If $ARGUMENTS is empty, ask for:
 1. Code to study (file path, URL, or "I'll paste it")

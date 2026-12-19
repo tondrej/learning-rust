@@ -15,7 +15,7 @@ use tracing_subscriber::EnvFilter;
     about = "Rust learning system: MCP server, reference sync and state migration"
 )]
 struct Cli {
-    /// Base directory (default: $RUST_LEARNING_DIR, else ~/rust-learning)
+    /// Base directory (default: $RUST_LEARNING_DIR, else ~/learning-rust)
     #[arg(long, global = true)]
     dir: Option<PathBuf>,
 
