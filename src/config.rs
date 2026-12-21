@@ -12,6 +12,8 @@ pub struct Config {
     pub sessions_dir: PathBuf,
     pub max_interval_days: u32,
     pub max_output_tokens: usize,
+    /// Commit `state.json` and `sessions/` with git after `log_learning`.
+    pub git_commit: bool,
 }
 
 impl Config {
@@ -29,10 +31,12 @@ impl Config {
             learning_rust_dir: dir,
             max_interval_days: Self::DEFAULT_MAX_INTERVAL_DAYS,
             max_output_tokens: Self::DEFAULT_MAX_OUTPUT_TOKENS,
+            git_commit: true,
         }
     }
 
-    /// Read `LEARNING_RUST_DIR`, `MAX_INTERVAL_DAYS` and `MAX_OUTPUT_TOKENS`.
+    /// Read `LEARNING_RUST_DIR`, `MAX_INTERVAL_DAYS`, `MAX_OUTPUT_TOKENS` and
+    /// `LEARNING_RUST_GIT_COMMIT`.
     /// `dir_override` (from the command line) wins over `LEARNING_RUST_DIR`.
     pub fn from_env(dir_override: Option<PathBuf>) -> Self {
         let dir = dir_override
@@ -43,6 +47,7 @@ impl Config {
             env_number("MAX_INTERVAL_DAYS").unwrap_or(Self::DEFAULT_MAX_INTERVAL_DAYS);
         config.max_output_tokens =
             env_number("MAX_OUTPUT_TOKENS").unwrap_or(Self::DEFAULT_MAX_OUTPUT_TOKENS);
+        config.git_commit = env_bool("LEARNING_RUST_GIT_COMMIT").unwrap_or(true);
         config
     }
 }
@@ -53,6 +58,18 @@ fn env_number<T: std::str::FromStr>(name: &str) -> Option<T> {
         Ok(v) => Some(v),
         Err(_) => {
             tracing::warn!(%name, value = %raw, "ignoring invalid number, using the default");
+            None
+        }
+    }
+}
+
+fn env_bool(name: &str) -> Option<bool> {
+    let raw = std::env::var(name).ok()?;
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "1" | "true" | "yes" | "on" => Some(true),
+        "0" | "false" | "no" | "off" => Some(false),
+        _ => {
+            tracing::warn!(%name, value = %raw, "ignoring invalid boolean, using the default");
             None
         }
     }

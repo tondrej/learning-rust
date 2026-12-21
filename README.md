@@ -64,7 +64,7 @@ Then: *"Start a Rust learning session"*, or `/learn @src/main.rs "understand the
 |------|-------|---------|
 | `start_session` | read-only, idempotent | Progress summary, due reviews, last 5 sessions |
 | `record_review` | write | `{type: "concept", id, result: pass\|partial\|fail}` or `{type: "flashcard", id, ease: easy\|normal\|hard}` |
-| `log_learning` | write | `{codebase, topic, summary, conceptsCovered?, newFlashcards?}`: logs the session, marks concepts exposed, creates flashcards, writes `sessions/{codebase}/{date}-{topic}.md` |
+| `log_learning` | write | `{codebase, topic, summary, conceptsCovered?, newFlashcards?}`: logs the session, marks concepts exposed, creates flashcards, writes `sessions/{codebase}/{date}-{topic}.md`, then commits `state.json` and `sessions/` with git (see below) |
 | `query` | read-only, idempotent | `{target: concepts\|flashcards\|due\|summary, filter?: {mastery?, dueOnly?}, pagination?: {offset, limit ≤ 50}}` |
 
 Results come as pretty JSON text (capped by `MAX_OUTPUT_TOKENS`) and also as
@@ -95,7 +95,22 @@ refused; content is capped by the token budget.
 | `MAX_INTERVAL_DAYS` | `30` | Maximum review interval |
 | `MAX_OUTPUT_TOKENS` | `8000` | Token budget for tool and resource output |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug`, `trace` or a `tracing` filter. Logs go to stderr. |
+| `LEARNING_RUST_GIT_COMMIT` | `true` | Commit `state.json` and `sessions/` after `log_learning`. Set `false` to turn it off. |
 | `GITHUB_TOKEN` | none | Optional, for `sync` against the GitHub API rate limit |
+
+## Git commits
+
+If the base folder is in a git work tree, `log_learning` stages and commits `state.json` and
+`sessions/` after it writes the session file. The commit message is
+`Session {date}: {codebase} - {topic}`, with the summary as the body. Other changes in the
+repository, staged or not, stay out of the commit. Nothing is pushed.
+
+The result of `log_learning` has a `git` field: `{committed: true, commit}`, or
+`{committed: false, reason}` (`not a git repository`, `nothing to commit`), or
+`{committed: false, error}`. A git error does not fail the tool, because the session is already
+saved. The server has no terminal, so git cannot ask for a password: if your commits are signed
+with a key that needs a passphrase, use an agent (for example `gpg-agent`) or turn it off for
+this repository (`git config commit.gpgsign false`).
 
 ## Reference sources
 
@@ -121,6 +136,7 @@ src/
 ├── state.rs              state.json: file lock, atomic save, state changes
 ├── model.rs              Domain types: Date, ConceptId, FlashcardId, Concept, ...
 ├── error.rs              AppError with stable error codes
+├── git.rs                Commit state.json and sessions/ after log_learning
 ├── text.rs               slugify, token budget
 ├── migrate.rs            state.md → state.json
 └── sync/                 mdbook.rs, github.rs, pdf.rs

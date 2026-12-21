@@ -17,6 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::error::{AppError, Result};
+use crate::git::{self, CommitOutcome};
 use crate::model::{Date, Flashcard, FlashcardEase, FlashcardId, Mastery, ReviewResult};
 use crate::spaced_repetition::SpacedRepetition;
 use crate::state::{MAX_SESSION_LOG, StateStore, write_atomic};
@@ -330,7 +331,35 @@ impl Tools {
             out["unknownConcepts"] = json!(unknown);
         }
         out["sessionFile"] = json!(path.display().to_string());
+
+        // 3. Side effect: commit the session with git. The session is already
+        // saved, so a git failure is reported in the result, not as an error.
+        if self.store.config().git_commit {
+            out["git"] = self.commit_session(&input, today);
+        }
         Ok(out)
+    }
+
+    /// Commit `state.json` and `sessions/`, and describe the result as JSON.
+    fn commit_session(&self, input: &LogLearningInput, today: Date) -> Value {
+        let dir = &self.store.config().learning_rust_dir;
+        let subject = format!("Session {today}: {} - {}", input.codebase, input.topic);
+        match git::commit_session(dir, &subject, &input.summary) {
+            Ok(CommitOutcome::Committed { commit }) => {
+                tracing::info!(%commit, "session committed");
+                json!({ "committed": true, "commit": commit })
+            }
+            Ok(CommitOutcome::NothingToCommit) => {
+                json!({ "committed": false, "reason": "nothing to commit" })
+            }
+            Ok(CommitOutcome::NotARepository) => {
+                json!({ "committed": false, "reason": "not a git repository" })
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "git commit failed");
+                json!({ "committed": false, "error": e.to_string() })
+            }
+        }
     }
 
     /// `query`: paginated, filtered views of the state.
@@ -638,6 +667,40 @@ mod tests {
             )
             .unwrap_err();
         assert_eq!(err.code, ErrorCode::ValidationError);
+    }
+
+    #[test]
+    fn log_learning_commits_in_a_git_repository() {
+        let (dir, t) = tools();
+        crate::git::tests::init_repo(dir.path());
+        let out = t
+            .log_learning(
+                parse_input(
+                    json!({"codebase": "none", "topic": "Lifetimes", "summary": "Elision"}),
+                )
+                .unwrap(),
+                day("2024-03-01"),
+            )
+            .unwrap();
+        assert_eq!(out["git"]["committed"], true);
+        let message = crate::git::tests::git_stdout(dir.path(), &["log", "-1", "--format=%B"]);
+        assert_eq!(
+            message.trim(),
+            "Session 2024-03-01: none - Lifetimes\n\nElision"
+        );
+    }
+
+    #[test]
+    fn log_learning_outside_git_still_logs() {
+        let (_d, t) = tools();
+        let out = t
+            .log_learning(
+                parse_input(json!({"codebase": "c", "topic": "t", "summary": "s"})).unwrap(),
+                Date::today(),
+            )
+            .unwrap();
+        assert_eq!(out["logged"], true);
+        assert_eq!(out["git"]["reason"], "not a git repository");
     }
 
     #[test]
