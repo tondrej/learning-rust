@@ -107,9 +107,24 @@ fn discover_and_lists_on_2026_07_28() {
         .iter()
         .map(|t| t["name"].as_str().unwrap())
         .collect();
-    for name in ["start_session", "record_review", "log_learning", "query"] {
+    for name in [
+        "start_session",
+        "record_review",
+        "log_learning",
+        "query",
+        "edit_flashcard",
+        "delete_flashcard",
+    ] {
         assert!(names.contains(&name), "missing {name}: {names:?}");
     }
+    let delete = tools["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "delete_flashcard")
+        .unwrap();
+    assert_eq!(delete["annotations"]["destructiveHint"], true);
+    assert_eq!(delete["inputSchema"]["required"], json!(["id"]));
     let query = tools["tools"]
         .as_array()
         .unwrap()
@@ -220,6 +235,58 @@ fn log_learning_then_review_on_2026_07_28() {
         )],
     );
     assert_eq!(tool_json(&r[&2])["interval"], 2);
+}
+
+#[test]
+fn edit_and_delete_flashcard_on_2026_07_28() {
+    let dir = workspace();
+    let call = |id, name: &str, args: Value| {
+        request(id, "tools/call", json!({ "name": name, "arguments": args }))
+    };
+    let r = exchange(
+        dir.path(),
+        &[call(
+            1,
+            "log_learning",
+            json!({
+                "codebase": "none",
+                "topic": "cards",
+                "summary": "two cards",
+                "newFlashcards": [
+                    { "question": "Keep?", "answer": "Yes." },
+                    { "question": "Delete?", "answer": "Yes." }
+                ]
+            }),
+        )],
+    );
+    let ids = tool_json(&r[&1])["flashcardIds"].clone();
+    let (keep, gone) = (ids[0].as_str().unwrap(), ids[1].as_str().unwrap());
+
+    // The server runs the requests of one exchange in parallel, and `query`
+    // reads without the lock that writes wait for. So each call that depends
+    // on the one before it gets its own exchange.
+    let one = |id: u64, name: &str, args: Value| {
+        let mut r = exchange(dir.path(), &[call(id, name, args)]);
+        r.remove(&id).expect("response")
+    };
+    let edited = one(
+        2,
+        "edit_flashcard",
+        json!({ "id": keep, "answer": "Still yes." }),
+    );
+    assert_eq!(tool_json(&edited)["answer"], "Still yes.");
+    let deleted = one(3, "delete_flashcard", json!({ "id": gone }));
+    assert_eq!(tool_json(&deleted)["deleted"], true);
+    let again = one(4, "delete_flashcard", json!({ "id": gone }));
+    assert_eq!(again["result"]["isError"], true);
+    assert_eq!(tool_json(&again)["code"], "FLASHCARD_NOT_FOUND");
+    let empty_edit = one(5, "edit_flashcard", json!({ "id": keep }));
+    assert_eq!(empty_edit["result"]["isError"], true);
+    assert_eq!(tool_json(&empty_edit)["code"], "VALIDATION_ERROR");
+    let list = tool_json(&one(6, "query", json!({ "target": "flashcards" })));
+    assert_eq!(list["total"], 1);
+    assert_eq!(list["items"][0]["question"], "Keep?");
+    assert_eq!(list["items"][0]["answer"], "Still yes.");
 }
 
 #[test]

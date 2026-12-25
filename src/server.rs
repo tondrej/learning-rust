@@ -4,7 +4,7 @@
 //! `resultType`, cache hints) and still answers clients that use the older
 //! `initialize` handshake; the SDK handles that negotiation.
 //!
-//! - **Tools**: the four workflow tools from [`crate::tools`].
+//! - **Tools**: the workflow tools from [`crate::tools`].
 //! - **Resources**: `learning-rust://references/{source}/{chapter}`.
 //! - **Prompts**: `mentor`, from `MENTOR.md`.
 
@@ -30,7 +30,10 @@ use crate::error::{AppError, ErrorCode};
 use crate::model::Date;
 use crate::state::StateStore;
 use crate::text::truncate_to_token_budget;
-use crate::tools::{LogLearningInput, QueryInput, RecordReviewInput, Tools, parse_input};
+use crate::tools::{
+    DeleteFlashcardInput, EditFlashcardInput, LogLearningInput, QueryInput, RecordReviewInput,
+    Tools, parse_input,
+};
 
 pub const SERVER_NAME: &str = "learning-rust";
 pub const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -226,6 +229,57 @@ impl LearningRustServer {
         })
         .await
     }
+
+    /// Change the question, the answer, or both, of one flashcard.
+    ///
+    /// Provide:
+    /// - id: flashcard ID
+    /// - question: new question (optional)
+    /// - answer: new answer (optional)
+    ///
+    /// Give at least one of question and answer. The review schedule does not change.
+    /// Returns the card as it is now.
+    #[tool(
+        input_schema = schema_for_type::<EditFlashcardInput>(),
+        annotations(
+            title = "Edit Flashcard",
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn edit_flashcard(&self, args: JsonObject) -> Result<CallToolResult, ErrorData> {
+        self.run("edit_flashcard", args, |t, input: EditFlashcardInput, _| {
+            t.edit_flashcard(input)
+        })
+        .await
+    }
+
+    /// Delete one flashcard for good. It cannot be undone through this server.
+    ///
+    /// Provide:
+    /// - id: flashcard ID
+    ///
+    /// Returns the deleted card's question, so you can confirm it was the right one.
+    #[tool(
+        input_schema = schema_for_type::<DeleteFlashcardInput>(),
+        annotations(
+            title = "Delete Flashcard",
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn delete_flashcard(&self, args: JsonObject) -> Result<CallToolResult, ErrorData> {
+        self.run(
+            "delete_flashcard",
+            args,
+            |t, input: DeleteFlashcardInput, _| t.delete_flashcard(input),
+        )
+        .await
+    }
 }
 
 #[tool_handler(router = self.tool_router)]
@@ -241,12 +295,16 @@ impl ServerHandler for LearningRustServer {
         .with_server_info(
             Implementation::new(SERVER_NAME, SERVER_VERSION)
                 .with_title("Rust Learning")
-                .with_description("Spaced repetition, session logs and reference books for learning Rust"),
+                .with_description(
+                    "Spaced repetition, session logs and reference books for learning Rust",
+                ),
         )
         .with_instructions(
             "Call start_session at the start of a Rust learning conversation, use query and \
-             record_review to quiz due items, and call log_learning at the end. Reference books \
-             are resources under learning-rust://references/. Get the 'mentor' prompt for teaching style.",
+             record_review to quiz due items, and call log_learning at the end. Use \
+             edit_flashcard to fix or improve a card, and delete_flashcard only when the user \
+             agrees that a card should go. Reference books are resources under \
+             learning-rust://references/. Get the 'mentor' prompt for teaching style.",
         )
     }
 

@@ -66,6 +66,11 @@ Then: *"Start a Rust learning session"*, or `/learn @src/main.rs "understand the
 | `record_review` | write | `{type: "concept", id, result: pass\|partial\|fail}` or `{type: "flashcard", id, ease: easy\|normal\|hard}` |
 | `log_learning` | write | `{codebase, topic, summary, conceptsCovered?, newFlashcards?}`: logs the session, marks concepts exposed, creates flashcards, writes `sessions/{codebase}/{date}-{topic}.md`, then commits `state.json` and `sessions/` with git (see below) |
 | `query` | read-only, idempotent | `{target: concepts\|flashcards\|due\|summary, filter?: {mastery?, dueOnly?}, pagination?: {offset, limit ≤ 50}}` |
+| `edit_flashcard` | destructive, idempotent | `{id, question?, answer?}`: replaces the question, the answer, or both (at least one). The review schedule does not change. |
+| `delete_flashcard` | destructive, idempotent | `{id}`: removes the card and returns its question. A second call gives `FLASHCARD_NOT_FOUND`. |
+
+`edit_flashcard` and `delete_flashcard` change `state.json` but do not commit, like
+`record_review`. The next `log_learning` commit includes their changes.
 
 Results come as pretty JSON text (capped by `MAX_OUTPUT_TOKENS`) and also as
 `structuredContent` when the whole result fits. Bad input and unknown IDs come back as tool
@@ -131,7 +136,7 @@ there to add a source.
 src/
 ├── main.rs               CLI: serve | sync | migrate
 ├── server.rs             MCP server (rmcp): tools, resources, prompts
-├── tools.rs              The 4 workflow tools (no MCP code, easy to test)
+├── tools.rs              The 6 workflow tools (no MCP code, easy to test)
 ├── spaced_repetition.rs  Review scheduling (pure functions)
 ├── state.rs              state.json: file lock, atomic save, state changes
 ├── model.rs              Domain types: Date, ConceptId, FlashcardId, Concept, ...

@@ -170,6 +170,13 @@ impl LearningState {
         self.flashcards.iter_mut().find(|f| f.id == *id)
     }
 
+    /// Remove the flashcard with this ID and return it, or `None` if there is
+    /// no such card.
+    pub fn remove_flashcard(&mut self, id: &str) -> Option<Flashcard> {
+        let index = self.flashcards.iter().position(|f| f.id == *id)?;
+        Some(self.flashcards.remove(index))
+    }
+
     /// Count one more session for `codebase` (case-insensitive) and add
     /// `topic` to its focus areas.
     pub fn record_codebase_session(&mut self, codebase: &str, topic: &str, date: Date) {
@@ -306,6 +313,28 @@ mod tests {
         }
         assert_eq!(s.session_log.len(), 20);
         assert_eq!(s.session_log[0], "entry 24");
+    }
+
+    #[test]
+    fn remove_flashcard_returns_the_card() {
+        let mut s = LearningState::default_state(Date::today());
+        for q in ["q1", "q2", "q3"] {
+            s.flashcards.push(Flashcard {
+                id: crate::model::FlashcardId::new(q.replace('q', "id")).unwrap(),
+                question: q.into(),
+                answer: "a".into(),
+                source: "s".into(),
+                last_reviewed: None,
+                interval: 1,
+                ease: crate::model::FlashcardEase::Normal,
+                review_due: None,
+            });
+        }
+        let removed = s.remove_flashcard("id2").unwrap();
+        assert_eq!(removed.question, "q2");
+        let left: Vec<_> = s.flashcards.iter().map(|f| f.question.as_str()).collect();
+        assert_eq!(left, ["q1", "q3"]);
+        assert!(s.remove_flashcard("id2").is_none());
     }
 
     #[test]

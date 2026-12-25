@@ -1,16 +1,18 @@
-//! The four workflow tools, without any MCP plumbing.
+//! The workflow tools, without any MCP plumbing.
 //!
 //! Following Block's MCP playbook: workflow tools instead of CRUD, one risk
 //! level per tool, and compact outputs. [`crate::server`] exposes these
 //! through the MCP SDK. Every handler takes "today" as an argument so tests
 //! can fix the date.
 //!
-//! | Tool            | Risk      | Purpose                                   |
-//! |-----------------|-----------|-------------------------------------------|
-//! | `start_session` | read-only | Progress summary and due reviews          |
-//! | `record_review` | write     | Record a concept or flashcard review      |
-//! | `log_learning`  | write     | Log a session, expose concepts, add cards |
-//! | `query`         | read-only | Paginated, filtered state queries         |
+//! | Tool               | Risk        | Purpose                                   |
+//! |--------------------|-------------|-------------------------------------------|
+//! | `start_session`    | read-only   | Progress summary and due reviews          |
+//! | `record_review`    | write       | Record a concept or flashcard review      |
+//! | `log_learning`     | write       | Log a session, expose concepts, add cards |
+//! | `query`            | read-only   | Paginated, filtered state queries         |
+//! | `edit_flashcard`   | overwrite   | Change a card's question or answer        |
+//! | `delete_flashcard` | destructive | Remove a card                             |
 
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -125,6 +127,26 @@ pub struct QueryInput {
     pub filter: Option<QueryFilter>,
     #[serde(default)]
     pub pagination: Option<Pagination>,
+}
+
+/// Arguments for edit_flashcard.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct EditFlashcardInput {
+    /// ID of the flashcard
+    pub id: String,
+    /// New question (leave out to keep the current one)
+    #[serde(default)]
+    pub question: Option<String>,
+    /// New answer (leave out to keep the current one)
+    #[serde(default)]
+    pub answer: Option<String>,
+}
+
+/// Arguments for delete_flashcard.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct DeleteFlashcardInput {
+    /// ID of the flashcard
+    pub id: String,
 }
 
 /// Parse tool arguments. A failure is a `VALIDATION_ERROR` that goes back to
@@ -248,6 +270,59 @@ impl Tools {
                 })
             }
         }
+    }
+
+    /// `edit_flashcard`: replace the question, the answer, or both. The review
+    /// schedule stays as it is.
+    pub fn edit_flashcard(&self, input: EditFlashcardInput) -> Result<Value> {
+        require_non_empty(&input.id, "id")?;
+        if input.question.is_none() && input.answer.is_none() {
+            return Err(AppError::validation(
+                "Invalid input: give a new question, a new answer, or both",
+            ));
+        }
+        if let Some(q) = &input.question {
+            require_non_empty(q, "question")?;
+        }
+        if let Some(a) = &input.answer {
+            require_non_empty(a, "answer")?;
+        }
+        self.store.with_state(|state| {
+            let card = state
+                .find_flashcard_mut(&input.id)
+                .ok_or_else(|| AppError::flashcard_not_found(&input.id))?;
+            if let Some(q) = input.question {
+                card.question = q;
+            }
+            if let Some(a) = input.answer {
+                card.answer = a;
+            }
+            tracing::info!(id = %card.id, "flashcard edited");
+            Ok(json!({
+                "edited": true,
+                "id": card.id,
+                "question": card.question,
+                "answer": card.answer,
+                "reviewDue": card.review_due,
+            }))
+        })
+    }
+
+    /// `delete_flashcard`: remove a card for good.
+    pub fn delete_flashcard(&self, input: DeleteFlashcardInput) -> Result<Value> {
+        require_non_empty(&input.id, "id")?;
+        self.store.with_state(|state| {
+            let card = state
+                .remove_flashcard(&input.id)
+                .ok_or_else(|| AppError::flashcard_not_found(&input.id))?;
+            tracing::info!(id = %card.id, "flashcard deleted");
+            Ok(json!({
+                "deleted": true,
+                "id": card.id,
+                "question": card.question,
+                "remainingFlashcards": state.flashcards.len(),
+            }))
+        })
     }
 
     /// `log_learning`: record the session, then write the session file.
@@ -701,6 +776,107 @@ mod tests {
             .unwrap();
         assert_eq!(out["logged"], true);
         assert_eq!(out["git"]["reason"], "not a git repository");
+    }
+
+    /// Log one session with one card and return the card's ID.
+    fn one_card(t: &Tools, today: Date) -> String {
+        let out = t
+            .log_learning(
+                parse_input(json!({
+                    "codebase": "c", "topic": "t", "summary": "s",
+                    "newFlashcards": [{"question": "Old Q?", "answer": "Old A."}]
+                }))
+                .unwrap(),
+                today,
+            )
+            .unwrap();
+        out["flashcardIds"][0].as_str().unwrap().to_string()
+    }
+
+    fn cards(t: &Tools, today: Date) -> Value {
+        t.query(parse_input(json!({"target": "flashcards"})).unwrap(), today)
+            .unwrap()
+    }
+
+    #[test]
+    fn edit_flashcard_changes_text_and_keeps_schedule() {
+        let (_d, t) = tools();
+        let today = day("2024-03-01");
+        let id = one_card(&t, today);
+        t.record_review(
+            parse_input(json!({"type": "flashcard", "id": id, "ease": "easy"})).unwrap(),
+            today,
+        )
+        .unwrap();
+
+        // Only the answer.
+        let out = t
+            .edit_flashcard(parse_input(json!({"id": id, "answer": "New A."})).unwrap())
+            .unwrap();
+        assert_eq!(out["question"], "Old Q?");
+        assert_eq!(out["answer"], "New A.");
+        assert_eq!(out["reviewDue"], "2024-03-04");
+
+        // Only the question.
+        t.edit_flashcard(parse_input(json!({"id": id, "question": "New Q?"})).unwrap())
+            .unwrap();
+        let card = &cards(&t, today)["items"][0];
+        assert_eq!(card["question"], "New Q?");
+        assert_eq!(card["answer"], "New A.");
+        assert_eq!(card["interval"], 3);
+        assert_eq!(card["reviewDue"], "2024-03-04");
+    }
+
+    #[test]
+    fn edit_flashcard_rejects_bad_input() {
+        let (_d, t) = tools();
+        let id = one_card(&t, Date::today());
+        for args in [
+            json!({"id": id}),
+            json!({"id": id, "question": "  "}),
+            json!({"id": id, "answer": ""}),
+            json!({"id": "", "question": "Q?"}),
+        ] {
+            let err = t
+                .edit_flashcard(parse_input(args.clone()).unwrap())
+                .unwrap_err();
+            assert_eq!(err.code, ErrorCode::ValidationError, "{args}");
+        }
+        let err = t
+            .edit_flashcard(parse_input(json!({"id": "nope", "question": "Q?"})).unwrap())
+            .unwrap_err();
+        assert_eq!(err.code, ErrorCode::FlashcardNotFound);
+        // Nothing changed.
+        assert_eq!(cards(&t, Date::today())["items"][0]["question"], "Old Q?");
+    }
+
+    #[test]
+    fn delete_flashcard_removes_only_that_card() {
+        let (_d, t) = tools();
+        let today = Date::today();
+        let keep = one_card(&t, today);
+        let gone = one_card(&t, today);
+
+        let out = t
+            .delete_flashcard(parse_input(json!({"id": gone})).unwrap())
+            .unwrap();
+        assert_eq!(out["deleted"], true);
+        assert_eq!(out["question"], "Old Q?");
+        assert_eq!(out["remainingFlashcards"], 1);
+
+        let list = cards(&t, today);
+        assert_eq!(list["total"], 1);
+        assert_eq!(list["items"][0]["id"], keep);
+
+        // A second delete, or an unknown ID, is "not found".
+        let err = t
+            .delete_flashcard(parse_input(json!({"id": gone})).unwrap())
+            .unwrap_err();
+        assert_eq!(err.code, ErrorCode::FlashcardNotFound);
+        let err = t
+            .delete_flashcard(parse_input(json!({"id": ""})).unwrap())
+            .unwrap_err();
+        assert_eq!(err.code, ErrorCode::ValidationError);
     }
 
     #[test]
