@@ -50,9 +50,26 @@ pub struct RecordReviewInput {
     pub ease: Option<FlashcardEase>,
 }
 
+/// The rule for every flashcard question, as a macro so that `concat!` can
+/// join it with other text at compile time. It goes into the tool schemas and
+/// the server instructions, so the model sees it in every session.
+#[macro_export]
+macro_rules! flashcard_rules {
+    () => {
+        "Each card must make sense alone, months later, without the lesson or the \
+         conversation: include the definition or type of every struct, enum, function, or \
+         variable that the question uses (for example `c: RefCell<Vec<i32>>`); do not refer to \
+         \"your code\", \"the exercise\", or names that only mean something in one session; ask \
+         about a general rule, not about one bug from one exercise; compile code facts (error \
+         codes, output, panic messages) before you add them."
+    };
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct NewFlashcard {
+    /// The question. It must make sense alone: include the definitions or types it uses.
     pub question: String,
+    /// The answer
     pub answer: String,
 }
 
@@ -71,6 +88,7 @@ pub struct LogLearningInput {
     pub concepts_covered: Option<Vec<String>>,
     /// New flashcards to create
     #[serde(default)]
+    #[schemars(description = concat!("New flashcards to create. ", flashcard_rules!()))]
     pub new_flashcards: Option<Vec<NewFlashcard>>,
 }
 
@@ -136,6 +154,10 @@ pub struct EditFlashcardInput {
     pub id: String,
     /// New question (leave out to keep the current one)
     #[serde(default)]
+    #[schemars(description = concat!(
+        "New question (leave out to keep the current one). ",
+        flashcard_rules!()
+    ))]
     pub question: Option<String>,
     /// New answer (leave out to keep the current one)
     #[serde(default)]

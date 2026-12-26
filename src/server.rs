@@ -177,7 +177,9 @@ impl LearningRustServer {
     ///
     /// Optional:
     /// - conceptsCovered: Array of concept IDs to mark as "exposed"
-    /// - newFlashcards: Array of {question, answer} to create
+    /// - newFlashcards: Array of {question, answer} to create. Each question must make
+    ///   sense alone, months later: include the definitions or types it uses, and no
+    ///   references to "your code" or "the exercise" (see the newFlashcards field).
     ///
     /// This will:
     /// 1. Update the codebase study history
@@ -299,13 +301,17 @@ impl ServerHandler for LearningRustServer {
                     "Spaced repetition, session logs and reference books for learning Rust",
                 ),
         )
-        .with_instructions(
+        .with_instructions(concat!(
             "Call start_session at the start of a Rust learning conversation, use query and \
-             record_review to quiz due items, and call log_learning at the end. Use \
-             edit_flashcard to fix or improve a card, and delete_flashcard only when the user \
-             agrees that a card should go. Reference books are resources under \
-             learning-rust://references/. Get the 'mentor' prompt for teaching style.",
-        )
+                 record_review to quiz due items, and call log_learning at the end. Use \
+                 edit_flashcard to fix or improve a card, and delete_flashcard only when the user \
+                 agrees that a card should go. Reference books are resources under \
+                 learning-rust://references/. Get the 'mentor' prompt for teaching style.\n\n\
+                 Flashcards: ",
+            crate::flashcard_rules!(),
+            "\n\nExercises: compile every exercise (the starter code and the solution) \
+                 before you present it. If an exercise is meant not to compile, say so."
+        ))
     }
 
     // === Resources (references) ===

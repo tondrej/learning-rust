@@ -125,6 +125,28 @@ fn discover_and_lists_on_2026_07_28() {
         .unwrap();
     assert_eq!(delete["annotations"]["destructiveHint"], true);
     assert_eq!(delete["inputSchema"]["required"], json!(["id"]));
+
+    // The flashcard rule is in the schemas that create and edit cards.
+    let tool = |name: &str| {
+        tools["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["name"] == name)
+            .unwrap()
+            .clone()
+    };
+    let rule = "must make sense alone";
+    let log = tool("log_learning");
+    let new_cards = log["inputSchema"]["properties"]["newFlashcards"]["description"]
+        .as_str()
+        .unwrap();
+    assert!(new_cards.contains(rule), "{new_cards}");
+    let edit = tool("edit_flashcard");
+    let question = edit["inputSchema"]["properties"]["question"]["description"]
+        .as_str()
+        .unwrap();
+    assert!(question.contains(rule), "{question}");
     let query = tools["tools"]
         .as_array()
         .unwrap()
@@ -308,5 +330,14 @@ fn legacy_initialize_handshake_still_works() {
     );
     assert_eq!(r[&1]["result"]["protocolVersion"], "2025-11-25");
     assert_eq!(r[&1]["result"]["serverInfo"]["name"], "learning-rust");
+    let instructions = r[&1]["result"]["instructions"].as_str().unwrap();
+    assert!(
+        instructions.contains("must make sense alone"),
+        "{instructions}"
+    );
+    assert!(
+        instructions.contains("compile every exercise"),
+        "{instructions}"
+    );
     assert_eq!(tool_json(&r[&2])["concepts"]["total"], 18);
 }

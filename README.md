@@ -72,6 +72,11 @@ Then: *"Start a Rust learning session"*, or `/learn @src/main.rs "understand the
 `edit_flashcard` and `delete_flashcard` change `state.json` but do not commit, like
 `record_review`. The next `log_learning` commit includes their changes.
 
+The flashcard rules (every question must make sense alone, months later) are in the server
+instructions and in the schemas of `log_learning.newFlashcards` and `edit_flashcard.question`,
+so the model sees them in every session. The text is the `flashcard_rules!` macro in
+`src/tools.rs`. The instructions also say to compile every exercise before presenting it.
+
 Results come as pretty JSON text (capped by `MAX_OUTPUT_TOKENS`) and also as
 `structuredContent` when the whole result fits. Bad input and unknown IDs come back as tool
 errors (`isError: true`) with `{code, message, details}`, so the model can fix its call.
